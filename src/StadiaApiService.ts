@@ -1,9 +1,10 @@
 import { Place } from "places-shared/place";
 import { Coordinate, PlacesBoundingBox } from "places-shared/geo";
 import { IPlaceExtensionSettings } from "places-shared/settings";
+import { stadiaConfiguration } from "./StadiaConfiguration";
 import { IPlacesService, lookupPlaceWithNearOrInQuery } from "places-shared/services";
 import { logger } from "places-shared/utils";
-import { GeocodingApi, Configuration, FeaturePropertiesV2, FeaturePropertiesV2Properties } from "@stadiamaps/api";
+import { GeocodingApi, FeaturePropertiesV2, FeaturePropertiesV2Properties } from "@stadiamaps/api";
 
 export class StadiaApiService implements IPlacesService {
   private geocodingApi: GeocodingApi;
@@ -12,10 +13,7 @@ export class StadiaApiService implements IPlacesService {
   constructor(extensionSettings: IPlaceExtensionSettings) {
     this.extensionSettings = extensionSettings;
 
-    const config = new Configuration({
-      apiKey: extensionSettings.apiKey,
-      basePath: "https://api.stadiamaps.com"
-    });
+    const config = stadiaConfiguration(extensionSettings);
 
     this.geocodingApi = new GeocodingApi(config);
   }
@@ -25,6 +23,7 @@ export class StadiaApiService implements IPlacesService {
       search: (searchText, proximity) => this.executeSearch(searchText, proximity),
       geocodeLocation: async (location) => {
         const bounds = await this.geocodeLocationBounds(location);
+
         return bounds ? { bounds } : null;
       },
       searchInBounds: (searchText, bounds) => this.lookupPlaceInBounds(searchText, bounds),
@@ -47,7 +46,7 @@ export class StadiaApiService implements IPlacesService {
         text: query.trim(),
         size: 10,
         lang: "en",
-        layers: ['poi'],
+        layers: ['poi', 'address'],
         boundaryRectMinLat: bounds.minLat,
         boundaryRectMinLon: bounds.minLng,
         boundaryRectMaxLat: bounds.maxLat,
@@ -61,6 +60,7 @@ export class StadiaApiService implements IPlacesService {
       return response.features.map((feature) => this.convertToPlace(feature)).filter((p): p is Place => p !== null);
     } catch (error) {
       logger.scope('Places').error('[Stadia] lookupPlaceInBounds error:', error);
+
       throw error;
     }
   }
@@ -80,12 +80,15 @@ export class StadiaApiService implements IPlacesService {
 
     const feature = response.features[0];
     const bbox = (feature as { bbox?: number[] }).bbox;
+
     if (Array.isArray(bbox) && bbox.length >= 4) {
       const [minLng, minLat, maxLng, maxLat] = bbox;
+
       return new PlacesBoundingBox(minLat, minLng, maxLat, maxLng);
     }
 
     const coords = feature.geometry?.coordinates;
+
     if (!coords || coords.length < 2) {
       return null;
     }
@@ -98,7 +101,7 @@ export class StadiaApiService implements IPlacesService {
       text: searchText,
       size: 10,
       lang: "en",
-      layers: ['poi'],
+      layers: ['poi', 'address'],
       ...(this.extensionSettings.country && { boundaryCountry: [this.extensionSettings.country.toUpperCase()] }),
       ...(proximityBias && { focusPointLat: proximityBias.latitude, focusPointLon: proximityBias.longitude })
     });
@@ -160,12 +163,15 @@ export class StadiaApiService implements IPlacesService {
     const parts: string[] = [];
 
     const addressComponents = props.addressComponents;
+
     if (addressComponents?.number && addressComponents?.street) {
       const number = typeof addressComponents.number === 'string' ? addressComponents.number : String(addressComponents.number);
       const street = typeof addressComponents.street === 'string' ? addressComponents.street : String(addressComponents.street);
+
       parts.push(`${number} ${street}`);
     } else if (addressComponents?.street) {
       const street = typeof addressComponents.street === 'string' ? addressComponents.street : String(addressComponents.street);
+
       parts.push(street);
     }
 
@@ -179,24 +185,30 @@ export class StadiaApiService implements IPlacesService {
   private extractCity(props: FeaturePropertiesV2Properties): string {
     if (props.coarseLocation) {
       const parts = props.coarseLocation.split(", ");
+
       return parts[0] || "";
     }
+
     return "";
   }
 
   private extractState(props: FeaturePropertiesV2Properties): string {
     if (props.coarseLocation) {
       const parts = props.coarseLocation.split(", ");
+
       return parts[1] || "";
     }
+
     return "";
   }
 
   private extractCountry(props: FeaturePropertiesV2Properties): string {
     if (props.coarseLocation) {
       const parts = props.coarseLocation.split(", ");
+
       return parts[parts.length - 1] || "";
     }
+
     return props.context?.whosonfirst?.country?.name || "";
   }
 
@@ -216,17 +228,22 @@ export class StadiaApiService implements IPlacesService {
     }
 
     const osm = props.addendum?.osm;
+
     if (osm) {
       const osmRecord = osm as Record<string, string | undefined>;
+
       if (osm.brand) {
         tags.push(osm.brand);
       }
+
       if (osmRecord.cuisine) {
         tags.push(osmRecord.cuisine);
       }
+
       if (osmRecord.amenity) {
         tags.push(osmRecord.amenity);
       }
+
       if (osmRecord.shop) {
         tags.push(osmRecord.shop);
       }
@@ -243,7 +260,7 @@ export class StadiaApiService implements IPlacesService {
         pointLat: coordinate.latitude,
         pointLon: coordinate.longitude,
         size: 10,
-        layers: ['poi']
+        layers: ['poi', 'address']
       });
 
       if (!response.features || response.features.length === 0) {
@@ -253,6 +270,7 @@ export class StadiaApiService implements IPlacesService {
       return response.features.map((feature) => this.convertToPlace(feature)).filter((p): p is Place => p !== null);
     } catch (error) {
       logger.scope('Places').error('[Stadia] reverse geocoding failed:', error);
+
       throw error;
     }
   }

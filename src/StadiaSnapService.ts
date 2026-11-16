@@ -1,8 +1,10 @@
-import { Configuration, type MapMatchCostingModel, RoutingApi, type TraceAttributeFilterOptions } from "@stadiamaps/api";
+import { type MapMatchCostingModel, RoutingApi, type TraceAttributeFilterOptions } from "@stadiamaps/api";
 import { IPlaceExtensionSettings } from "places-shared/settings";
+import { stadiaConfiguration } from "./StadiaConfiguration";
 import { ISnapService, SnapRequest, SnapResult, describeProviderThrownError, buildAttributeFilter, describeUnsupportedSnapOptions, mapTravelMode, shouldSendTimestamps, toSnapResult } from "places-shared/services";
 
-export const STADIA_COSTINGS = { walk: "pedestrian", bike: "bicycle", drive: "auto" } as const;
+import { VALHALLA_COSTINGS } from 'places-valhalla/core';
+export const STADIA_COSTINGS = VALHALLA_COSTINGS;
 
 // Stadia runs Valhalla and accepts everything except Mapbox's own two options.
 const STADIA_SNAP_SUPPORT = { costing: true, costingOptions: true, timestamps: true, shapeMatch: true, attributes: true } as const;
@@ -11,10 +13,7 @@ export class StadiaSnapService implements ISnapService {
   private routingApi: RoutingApi;
 
   constructor(extensionSettings: IPlaceExtensionSettings) {
-    this.routingApi = new RoutingApi(new Configuration({
-      apiKey: extensionSettings.apiKey,
-      basePath: "https://api.stadiamaps.com",
-    }));
+    this.routingApi = new RoutingApi(stadiaConfiguration(extensionSettings));
   }
 
   getProviderName(): string {
@@ -31,6 +30,7 @@ export class StadiaSnapService implements ISnapService {
     const costing = request.costing ?? mapTravelMode(request.mode, STADIA_COSTINGS);
     const sendTimes = shouldSendTimestamps(request);
     let response;
+
     try {
       response = await this.routingApi.traceAttributes({
         traceAttributesRequest: {
