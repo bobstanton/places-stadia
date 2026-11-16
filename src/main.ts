@@ -1,9 +1,9 @@
 import { App, Plugin } from "obsidian";
 import { IPlaceExtensionSettings, IPlacesExtensionHostSettings } from "places-shared/settings";
-import { IPlacePluginExtension, IPlacePluginExtensionExports, registerPlaceExtensionLifecycle, settingsOnlyExports, PLACES_EXTENSION_API_VERSION, type ExtensionSettingsGroup } from "places-shared/services";
-import { Utilities , configureRequestLogging } from "places-shared/utils";
-import { apiKeySettingItem, countrySettingItem, styleDropdownItem } from "places-shared/ui";
-import { buildImageAlignment } from "places-maplibre-base";
+import { IPlacePluginExtension, IPlacePluginExtensionExports, registerPlaceExtensionLifecycle, settingsOnlyExports, PLACES_EXTENSION_API_VERSION, type ExtensionSettingsGroup } from "places-shared/obsidian/services";
+import { Utilities, configureRequestLogging } from "places-shared/utils";
+import { apiKeySettingItem, countrySettingItem, settingsPageStatus, styleDropdownItem } from "places-shared/obsidian/ui";
+import { buildImageAlignment } from "places-shared/obsidian/maplibre";
 import { StadiaApiService } from "./StadiaApiService";
 import { PROVIDER_ICON } from "./provider-icon";
 import { StadiaMapBlockProcessor } from "./StadiaMapBlockProcessor";
@@ -13,25 +13,14 @@ import { StadiaSnapService } from "./StadiaSnapService";
 import { StadiaTrackMatchService } from "./StadiaTrackMatchService";
 import { StadiaTerrainDemProvider } from "./StadiaTerrainDemProvider";
 import "maplibre-gl/dist/maplibre-gl.css";
-import "places-maplibre-base/styles.css";
+import "places-shared/maplibre-styles.css";
+import { STADIA_STYLES, stadiaStyleUrl } from "./StadiaStyles";
 
 const DEFAULT_SETTINGS: IPlaceExtensionSettings = {
   defaultStyle: "osm-bright"
 };
 
-const STADIA_STYLES: Array<{ value: string; name: string }> = [
-  { value: "osm-bright", name: "OSM Bright" },
-  { value: "alidade-smooth", name: "Alidade Smooth" },
-  { value: "alidade-smooth-dark", name: "Alidade Smooth Dark" },
-  { value: "outdoors", name: "Outdoors" },
-  { value: "stamen-toner", name: "Stamen Toner" },
-  { value: "stamen-terrain", name: "Stamen Terrain" },
-  { value: "stamen-watercolor", name: "Stamen Watercolor" },
-  { value: "alidade-satellite", name: "Alidade Satellite" },
-];
-
 export default class StadiaPlugin extends Plugin implements IPlacePluginExtension {
-
   onload() {
     registerPlaceExtensionLifecycle(this);
   }
@@ -41,7 +30,7 @@ export default class StadiaPlugin extends Plugin implements IPlacePluginExtensio
     Utilities.applyDefaults(extensionSettings, DEFAULT_SETTINGS);
 
     if (!extensionSettings.apiKey) {
-      return settingsOnlyExports(this.settingsGroup());
+      return settingsOnlyExports(this.settingsGroup(extensionSettings));
     }
 
     const mapBlockProcessor = new StadiaMapBlockProcessor(app, extensionSettings, mainSettings.units, mainSettings.developerMode);
@@ -49,21 +38,13 @@ export default class StadiaPlugin extends Plugin implements IPlacePluginExtensio
     const elevationService = new StadiaElevationService(extensionSettings);
     const routeOverlayService = new StadiaRouteOverlayService(extensionSettings);
 
-    // Style names use hyphens but Stadia API requires underscores in URLs
-    const styleMap: Record<string, string> = {
-      'osm-bright': 'osm_bright',
-      'alidade-smooth': 'alidade_smooth',
-      'alidade-smooth-dark': 'alidade_smooth_dark',
-      'outdoors': 'outdoors',
-      'stamen-toner': 'stamen_toner',
-      'stamen-terrain': 'stamen_terrain',
-      'stamen-watercolor': 'stamen_watercolor',
-      'alidade-satellite': 'alidade_satellite'
-    };
     const getStyleUrl = (style?: string): string => {
-      const styleId = style || extensionSettings.defaultStyle;
-      const urlStyleName = styleMap[styleId] || styleId.replace(/-/g, '_');
-      return `https://tiles.stadiamaps.com/styles/${urlStyleName}.json?api_key=${extensionSettings.apiKey}`;
+      const styleId = style ?? extensionSettings.defaultStyle;
+      const url = stadiaStyleUrl(styleId, extensionSettings.apiKey);
+
+      if (!url) throw new Error(`Unknown Stadia map style "${styleId}". Choose a supported style in the block or in Places settings.`);
+
+      return url;
     };
 
     return {
@@ -91,13 +72,15 @@ export default class StadiaPlugin extends Plugin implements IPlacePluginExtensio
           terrain: new StadiaTerrainDemProvider(extensionSettings)
         }
       ],
-      settingsGroup: this.settingsGroup()
+      settingsGroup: this.settingsGroup(extensionSettings)
     };
   }
 
-  private settingsGroup(): ExtensionSettingsGroup {
+  private settingsGroup(settings: IPlaceExtensionSettings): ExtensionSettingsGroup {
     return {
       heading: "Stadia Maps",
+      ...settingsPageStatus(() => Boolean(settings.apiKey?.trim())),
+      reloadOn: ["apiKey", "defaultStyle"],
       items: [
         apiKeySettingItem("Stadia Maps"),
         countrySettingItem(),

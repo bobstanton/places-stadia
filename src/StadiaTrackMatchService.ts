@@ -1,9 +1,10 @@
 import { Coordinate } from "places-shared/geo";
 import { IPlaceExtensionSettings } from "places-shared/settings";
+import { stadiaConfiguration } from "./StadiaConfiguration";
 import { ITrackMatchService, TrackMatchOptions, TrackMatchResult, aggregateTraceEdges, downsampleTrackForTrace, valhallaErrorFromBody, VALHALLA_TRACE_EDGE_ATTRIBUTES } from "places-shared/services";
 import { km } from "places-shared/units";
 import { logger } from "places-shared/utils";
-import { Configuration, ResponseError, RoutingApi, TraceAttributeKey } from "@stadiamaps/api";
+import { ResponseError, RoutingApi, TraceAttributeKey } from "@stadiamaps/api";
 
 export class StadiaTrackMatchService implements ITrackMatchService {
   readonly providerId = "stadia";
@@ -12,10 +13,8 @@ export class StadiaTrackMatchService implements ITrackMatchService {
   private routingApi: RoutingApi;
 
   constructor(private extensionSettings: IPlaceExtensionSettings) {
-    const config = new Configuration({
-      apiKey: extensionSettings.apiKey,
-      basePath: "https://api.stadiamaps.com"
-    });
+    const config = stadiaConfiguration(extensionSettings);
+
     this.routingApi = new RoutingApi(config);
   }
 
@@ -31,6 +30,7 @@ export class StadiaTrackMatchService implements ITrackMatchService {
     const shape = downsampleTrackForTrace(coordinates).map(coord => ({ lat: coord.latitude, lon: coord.longitude }));
 
     let response;
+
     try {
       response = await this.routingApi.traceAttributes({
         traceAttributesRequest: {
@@ -48,6 +48,7 @@ export class StadiaTrackMatchService implements ITrackMatchService {
       if (error instanceof ResponseError) {
         throw valhallaErrorFromBody(this.displayName, error.response.status, await error.response.text().catch(() => ""));
       }
+
       throw error;
     }
 
@@ -59,7 +60,9 @@ export class StadiaTrackMatchService implements ITrackMatchService {
       road_class: edge.roadClass,
       begin_shape_index: edge.beginShapeIndex,
     }));
+
     logger.scope("Stadia").debug(`trace_attributes matched ${edges.length} edges from ${shape.length} shape points`);
+
     return aggregateTraceEdges(edges, this.providerId, shape.length);
   }
 }

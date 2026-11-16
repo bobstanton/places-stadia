@@ -1,12 +1,16 @@
-import { loggedRequestUrl as requestUrl } from "places-shared/utils";
+import { GeospatialApi } from "@stadiamaps/api";
 import { Meters, meters } from "places-shared/units";
 import { Coordinate } from "places-shared/geo";
 import { IPlaceExtensionSettings } from "places-shared/settings";
-import { ElevationServiceBase, formatProviderApiError } from "places-shared/services";
+import { ElevationServiceBase, describeProviderThrownError } from "places-shared/services";
+import { stadiaConfiguration } from "./StadiaConfiguration";
 
 export class StadiaElevationService extends ElevationServiceBase {
+  private readonly geospatialApi: GeospatialApi;
+
   constructor(extensionSettings: IPlaceExtensionSettings) {
     super(extensionSettings);
+    this.geospatialApi = new GeospatialApi(stadiaConfiguration(extensionSettings));
   }
 
   protected async getElevationForPoints(coordinates: Coordinate[]): Promise<Meters[]> {
@@ -14,40 +18,30 @@ export class StadiaElevationService extends ElevationServiceBase {
       return [];
     }
 
-    const requestBody = {
-      shape: coordinates.map(coord => ({ lat: coord.latitude, lon: coord.longitude }))
-    };
+    let response;
 
-    const url = `https://api.stadiamaps.com/elevation/v1?api_key=${this.extensionSettings.apiKey}`;
-
-    const response = await requestUrl({
-      url,
-      method: 'POST',
-      contentType: 'application/json',
-      body: JSON.stringify(requestBody)
-    });
-
-    if (response.status >= 400) {
-      throw new Error(formatProviderApiError({
-        provider: "Stadia Maps",
-        operation: "elevation",
-        status: response.status,
-        json: response.json,
-        text: response.text
-      }));
+    try {
+      response = await this.geospatialApi.elevation({
+        heightRequest: {
+          shape: coordinates.map(coordinate => ({ lat: coordinate.latitude, lon: coordinate.longitude })),
+        },
+      });
+    } catch (error) {
+      throw new Error(await describeProviderThrownError({ provider: "Stadia Maps", operation: "elevation", error }));
     }
 
-    const data: unknown = response.json;
+    const heights = response.height;
 
-    if (!Array.isArray(data)) {
+    if (!Array.isArray(heights) || heights.length !== coordinates.length) {
       throw new Error("Unexpected response format from Stadia Maps elevation API");
     }
 
-    return data.map((point: unknown) => {
-      if (typeof point !== 'object' || point === null || !('elevation' in point) || typeof point.elevation !== 'number') {
+    return heights.map(height => {
+      if (typeof height !== "number") {
         throw new Error("Unexpected response item from Stadia Maps elevation API");
       }
-      return meters(point.elevation);
+
+      return meters(height);
     });
   }
 
