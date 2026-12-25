@@ -27,7 +27,7 @@ export class StadiaElevationService extends ElevationServiceBase {
         },
       });
     } catch (error) {
-      throw new Error(await describeProviderThrownError({ provider: "Stadia Maps", operation: "elevation", error }));
+      throw new Error(await describeProviderThrownError({ provider: "Stadia Maps", operation: "elevation", error }), { cause: error });
     }
 
     const heights = response.height;
@@ -49,7 +49,7 @@ export class StadiaElevationService extends ElevationServiceBase {
     return "stadia";
   }
 
-  protected getProviderDisplayName(): string {
+  protected override getProviderDisplayName(): string {
     return "Stadia Maps";
   }
 }

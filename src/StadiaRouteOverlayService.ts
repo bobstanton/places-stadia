@@ -1,4 +1,4 @@
-import { StadiaRouteOverlayService as CoreStadiaRouteOverlayService } from 'places-valhalla/core';
+import { StadiaRouteOverlayService as CoreStadiaRouteOverlayService } from 'places-stadia/core';
 import { loggedRouteHttpClient } from "places-shared/services";
 import type { IPlaceExtensionSettings } from "places-shared/settings";
 

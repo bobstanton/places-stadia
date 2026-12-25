@@ -1,4 +1,6 @@
 import { styleIds, type BasemapStyle, type TerrainDemSpec } from 'places-shared/map';
+export * from './StadiaRouteOverlayService';
+export * from './StadiaTilesets';
 
 export const STADIA_STYLES: ReadonlyArray<BasemapStyle> = [
   { value: 'osm-bright', name: 'OSM Bright' },

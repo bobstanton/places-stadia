@@ -1,7 +1,7 @@
 {
 	"id": "places-stadia",
 	"name": "Places - Stadia Maps",
-	"version": "0.0.2",
+	"version": "0.0.3",
 	"minAppVersion": "1.13.0",
 	"description": "Map provider for Places using Stadia Maps, with vector maps, POI search, elevation replacement, 3D terrain, directions, isochrones, track snapping, and track matching.",
 	"author": "Bob Stanton",

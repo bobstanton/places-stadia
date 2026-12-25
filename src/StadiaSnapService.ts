@@ -1,13 +1,12 @@
 import { type MapMatchCostingModel, RoutingApi, type TraceAttributeFilterOptions } from "@stadiamaps/api";
 import { IPlaceExtensionSettings } from "places-shared/settings";
 import { stadiaConfiguration } from "./StadiaConfiguration";
-import { ISnapService, SnapRequest, SnapResult, describeProviderThrownError, buildAttributeFilter, describeUnsupportedSnapOptions, mapTravelMode, shouldSendTimestamps, toSnapResult } from "places-shared/services";
+import { ISnapService, SnapRequest, SnapResult, describeProviderThrownError, type SnapOptionSupport, mapTravelMode, shouldSendTimestamps } from "places-shared/services";
 
-import { VALHALLA_COSTINGS } from 'places-valhalla/core';
+import { VALHALLA_COSTINGS, VALHALLA_TRACE_EDGE_ATTRIBUTES, buildAttributeFilter, toSnapResult } from 'places-valhalla/core';
 export const STADIA_COSTINGS = VALHALLA_COSTINGS;
 
-// Stadia runs Valhalla and accepts everything except Mapbox's own two options.
-const STADIA_SNAP_SUPPORT = { costing: true, costingOptions: true, timestamps: true, shapeMatch: true, attributes: true } as const;
+const STADIA_SNAP_SUPPORT: SnapOptionSupport = { costing: true, costingOptions: true, timestamps: true, shapeMatch: true, wayDetails: true };
 
 export class StadiaSnapService implements ISnapService {
   private routingApi: RoutingApi;
@@ -20,8 +19,8 @@ export class StadiaSnapService implements ISnapService {
     return "stadia";
   }
 
-  describeUnsupportedRequest(request: SnapRequest): string[] {
-    return describeUnsupportedSnapOptions("Stadia Maps", request, STADIA_SNAP_SUPPORT);
+  getOptionSupport(): SnapOptionSupport {
+    return STADIA_SNAP_SUPPORT;
   }
 
   async snapPoints(request: SnapRequest): Promise<SnapResult> {
@@ -47,11 +46,11 @@ export class StadiaSnapService implements ISnapService {
             : {}),
           // `filters` is declared on the SDK's request model; `traceOptions` is
           // not, and the generated client drops undeclared fields on serialization.
-          ...(buildAttributeFilter(request.attributes) as { filters?: TraceAttributeFilterOptions }),
+          ...(buildAttributeFilter(request.wayDetails ? VALHALLA_TRACE_EDGE_ATTRIBUTES : undefined) as { filters?: TraceAttributeFilterOptions }),
         },
       });
     } catch (error) {
-      throw new Error(await describeProviderThrownError({ provider: "Stadia Maps", operation: "snap", requestSummary: `${request.mode}, ${request.points.length} points`, error }));
+      throw new Error(await describeProviderThrownError({ provider: "Stadia Maps", operation: "snap", requestSummary: `${request.mode}, ${request.points.length} points`, error }), { cause: error });
     }
 
     return toSnapResult({
@@ -59,7 +58,7 @@ export class StadiaSnapService implements ISnapService {
       request,
       matched: response.matchedPoints,
       encodedShape: response.shape,
-      edges: response.edges,
+      edges: response.edges ?? undefined,
     });
   }
 }

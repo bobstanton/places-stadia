@@ -1,7 +1,7 @@
 import { App, Plugin } from "obsidian";
 import { IPlaceExtensionSettings, IPlacesExtensionHostSettings } from "places-shared/settings";
 import { IPlacePluginExtension, IPlacePluginExtensionExports, registerPlaceExtensionLifecycle, settingsOnlyExports, PLACES_EXTENSION_API_VERSION, type ExtensionSettingsGroup } from "places-shared/obsidian/services";
-import { Utilities, configureRequestLogging } from "places-shared/utils";
+import { configureRequestLogging } from "places-shared/utils";
 import { apiKeySettingItem, countrySettingItem, settingsPageStatus, styleDropdownItem } from "places-shared/obsidian/ui";
 import { buildImageAlignment } from "places-shared/obsidian/maplibre";
 import { StadiaApiService } from "./StadiaApiService";
@@ -13,21 +13,24 @@ import { StadiaSnapService } from "./StadiaSnapService";
 import { StadiaTrackMatchService } from "./StadiaTrackMatchService";
 import { StadiaTerrainDemProvider } from "./StadiaTerrainDemProvider";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "places-shared/error-styles.css";
 import "places-shared/maplibre-styles.css";
 import { STADIA_STYLES, stadiaStyleUrl } from "./StadiaStyles";
+import { createStadiaOverlayPresets } from "places-stadia/core";
 
 const DEFAULT_SETTINGS: IPlaceExtensionSettings = {
+  country: "us",
   defaultStyle: "osm-bright"
 };
 
 export default class StadiaPlugin extends Plugin implements IPlacePluginExtension {
-  onload() {
-    registerPlaceExtensionLifecycle(this);
+  readonly settingsDefaults = DEFAULT_SETTINGS;
+  override onload() {
+    registerPlaceExtensionLifecycle(this, PROVIDER_ICON);
   }
 
   getPlaceExports(app: App, extensionSettings: IPlaceExtensionSettings, mainSettings: IPlacesExtensionHostSettings): IPlacePluginExtensionExports {
     configureRequestLogging(mainSettings.developerMode);
-    Utilities.applyDefaults(extensionSettings, DEFAULT_SETTINGS);
 
     if (!extensionSettings.apiKey) {
       return settingsOnlyExports(this.settingsGroup(extensionSettings));
@@ -72,6 +75,7 @@ export default class StadiaPlugin extends Plugin implements IPlacePluginExtensio
           terrain: new StadiaTerrainDemProvider(extensionSettings)
         }
       ],
+      overlayPresets: createStadiaOverlayPresets(() => extensionSettings.apiKey),
       settingsGroup: this.settingsGroup(extensionSettings)
     };
   }
@@ -80,12 +84,11 @@ export default class StadiaPlugin extends Plugin implements IPlacePluginExtensio
     return {
       heading: "Stadia Maps",
       ...settingsPageStatus(() => Boolean(settings.apiKey?.trim())),
-      reloadOn: ["apiKey", "defaultStyle"],
+      reloadOn: ["apiKey", "defaultStyle", "country"],
       items: [
         apiKeySettingItem("Stadia Maps"),
-        countrySettingItem(),
+        countrySettingItem({ codeLength: '2-3' }),
         styleDropdownItem({
-          desc: "Default vector map style for Stadia Maps",
           styles: STADIA_STYLES,
           fallbackStyle: "osm-bright"
         }),

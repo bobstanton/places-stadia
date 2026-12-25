@@ -1,4 +1,4 @@
-import { stadiaRateLimits } from "places-valhalla/core";
+import { stadiaRateLimits } from "places-stadia/core";
 import { Configuration } from "@stadiamaps/api";
 import { IPlaceExtensionSettings } from "places-shared/settings";
 import { createRequestUrlFetch, executeRateLimited } from "places-shared/services";

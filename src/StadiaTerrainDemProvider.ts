@@ -7,6 +7,6 @@ export class StadiaTerrainDemProvider implements ITerrainDemProvider {
   constructor(private readonly extensionSettings: IPlaceExtensionSettings) {}
 
   getDemSource(): TerrainDemSpec | null {
-    return stadiaDemSource(this.extensionSettings.apiKey ?? '');
+    return stadiaDemSource(this.extensionSettings.apiKey);
   }
 }

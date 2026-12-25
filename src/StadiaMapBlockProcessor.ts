@@ -19,7 +19,7 @@ protected getStyleUrl(style: string): string | undefined {
     return stadiaStyleUrl(style);
   }
 
-  protected getSupportedStyles(): string[] {
+  protected override getSupportedStyles(): string[] {
     return STADIA_STYLE_IDS;
   }
 
@@ -31,7 +31,7 @@ protected getStyleUrl(style: string): string | undefined {
     return this.addApiKeyToStadiaUrl(url);
   }
 
-  protected getMapOptions(_blockSettings: ResolvedMapConfig): Record<string, unknown> {
+  protected override getMapOptions(_blockSettings: ResolvedMapConfig): Record<string, unknown> {
     return {
       ...super.getMapOptions(_blockSettings),
       transformRequest: (url: string, _resourceType: unknown) => {

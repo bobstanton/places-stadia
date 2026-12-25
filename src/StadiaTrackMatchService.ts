@@ -1,10 +1,11 @@
 import { Coordinate } from "places-shared/geo";
 import { IPlaceExtensionSettings } from "places-shared/settings";
 import { stadiaConfiguration } from "./StadiaConfiguration";
-import { ITrackMatchService, TrackMatchOptions, TrackMatchResult, aggregateTraceEdges, downsampleTrackForTrace, valhallaErrorFromBody, VALHALLA_TRACE_EDGE_ATTRIBUTES } from "places-shared/services";
+import { ITrackMatchService, TrackMatchOptions, TrackMatchResult, aggregateTraceEdges } from "places-shared/services";
+import { downsampleTrackForTrace, valhallaErrorFromBody, VALHALLA_TRACE_EDGE_ATTRIBUTES } from "places-valhalla/core";
 import { km } from "places-shared/units";
 import { logger } from "places-shared/utils";
-import { ResponseError, RoutingApi, TraceAttributeKey } from "@stadiamaps/api";
+import { ResponseError, RoutingApi } from "@stadiamaps/api";
 
 export class StadiaTrackMatchService implements ITrackMatchService {
   readonly providerId = "stadia";
@@ -22,7 +23,7 @@ export class StadiaTrackMatchService implements ITrackMatchService {
     return Boolean(this.extensionSettings.apiKey);
   }
 
-  async matchTrack(coordinates: Coordinate[], options?: TrackMatchOptions): Promise<TrackMatchResult> {
+  async matchTrack(coordinates: Coordinate[], options: TrackMatchOptions): Promise<TrackMatchResult> {
     if (coordinates.length < 2) {
       return { ways: [], totalLengthKm: km(0), provider: this.providerId };
     }
@@ -35,12 +36,12 @@ export class StadiaTrackMatchService implements ITrackMatchService {
       response = await this.routingApi.traceAttributes({
         traceAttributesRequest: {
           shape,
-          costing: options?.costing ?? "pedestrian",
+          costing: options.costing,
           shapeMatch: "map_snap",
           units: "km",
           filters: {
             action: "include",
-            attributes: VALHALLA_TRACE_EDGE_ATTRIBUTES as TraceAttributeKey[],
+            attributes: [...VALHALLA_TRACE_EDGE_ATTRIBUTES],
           },
         },
       });
@@ -54,11 +55,11 @@ export class StadiaTrackMatchService implements ITrackMatchService {
 
     const edges = (response.edges ?? []).map(edge => ({
       names: edge.names,
-      length: edge.length,
+      lengthKm: edge.length,
       use: edge.use,
       surface: edge.surface,
-      road_class: edge.roadClass,
-      begin_shape_index: edge.beginShapeIndex,
+      roadClass: edge.roadClass,
+      beginShapeIndex: edge.beginShapeIndex,
     }));
 
     logger.scope("Stadia").debug(`trace_attributes matched ${edges.length} edges from ${shape.length} shape points`);

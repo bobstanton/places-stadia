@@ -1,9 +1,10 @@
 import { Place } from "places-shared/place";
 import { Coordinate, PlacesBoundingBox } from "places-shared/geo";
+import { km } from "places-shared/units";
 import { IPlaceExtensionSettings } from "places-shared/settings";
 import { stadiaConfiguration } from "./StadiaConfiguration";
 import { IPlacesService, lookupPlaceWithNearOrInQuery } from "places-shared/services";
-import { logger } from "places-shared/utils";
+import { logger, parseCountryCodes } from "places-shared/utils";
 import { GeocodingApi, FeaturePropertiesV2, FeaturePropertiesV2Properties } from "@stadiamaps/api";
 
 export class StadiaApiService implements IPlacesService {
@@ -16,6 +17,12 @@ export class StadiaApiService implements IPlacesService {
     const config = stadiaConfiguration(extensionSettings);
 
     this.geocodingApi = new GeocodingApi(config);
+  }
+
+  private countryOptions(): { boundaryCountry?: string[] } {
+    const boundaryCountry = parseCountryCodes(this.extensionSettings.country, 'upper');
+
+    return boundaryCountry.length ? { boundaryCountry } : {};
   }
 
   async lookupPlace(query: string): Promise<Place[]> {
@@ -47,6 +54,7 @@ export class StadiaApiService implements IPlacesService {
         size: 10,
         lang: "en",
         layers: ['poi', 'address'],
+        ...this.countryOptions(),
         boundaryRectMinLat: bounds.minLat,
         boundaryRectMinLon: bounds.minLng,
         boundaryRectMaxLat: bounds.maxLat,
@@ -71,7 +79,7 @@ export class StadiaApiService implements IPlacesService {
       size: 1,
       lang: "en",
       // No layers filter: location searches match states and cities.
-      ...(this.extensionSettings.country && { boundaryCountry: [this.extensionSettings.country.toUpperCase()] })
+      ...this.countryOptions()
     });
 
     if (!response.features || response.features.length === 0) {
@@ -79,7 +87,7 @@ export class StadiaApiService implements IPlacesService {
     }
 
     const feature = response.features[0];
-    const bbox = (feature as { bbox?: number[] }).bbox;
+    const bbox = feature.bbox;
 
     if (Array.isArray(bbox) && bbox.length >= 4) {
       const [minLng, minLat, maxLng, maxLat] = bbox;
@@ -93,16 +101,16 @@ export class StadiaApiService implements IPlacesService {
       return null;
     }
 
-    return PlacesBoundingBox.fromCoordinates([{ longitude: coords[0], latitude: coords[1] }], 2.0);
+    return PlacesBoundingBox.aroundPoint({ longitude: coords[0], latitude: coords[1] }, km(2));
   }
 
-  private async executeSearch(searchText: string, proximityBias?: { longitude: number; latitude: number }): Promise<Place[]> {
+  private async executeSearch(searchText: string, proximityBias?: Coordinate): Promise<Place[]> {
     const response = await this.geocodingApi.searchV2({
       text: searchText,
       size: 10,
       lang: "en",
       layers: ['poi', 'address'],
-      ...(this.extensionSettings.country && { boundaryCountry: [this.extensionSettings.country.toUpperCase()] }),
+      ...this.countryOptions(),
       ...(proximityBias && { focusPointLat: proximityBias.latitude, focusPointLon: proximityBias.longitude })
     });
 
@@ -230,22 +238,16 @@ export class StadiaApiService implements IPlacesService {
     const osm = props.addendum?.osm;
 
     if (osm) {
-      const osmRecord = osm as Record<string, string | undefined>;
+      const osmTags: Record<string, unknown> = { ...osm };
 
       if (osm.brand) {
         tags.push(osm.brand);
       }
 
-      if (osmRecord.cuisine) {
-        tags.push(osmRecord.cuisine);
-      }
+      for (const key of ['cuisine', 'amenity', 'shop']) {
+        const value = osmTags[key];
 
-      if (osmRecord.amenity) {
-        tags.push(osmRecord.amenity);
-      }
-
-      if (osmRecord.shop) {
-        tags.push(osmRecord.shop);
+        if (typeof value === 'string' && value) tags.push(value);
       }
     }
 
