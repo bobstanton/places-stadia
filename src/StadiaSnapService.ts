@@ -1,4 +1,5 @@
-import { type MapMatchCostingModel, RoutingApi, type TraceAttributeFilterOptions } from "@stadiamaps/api";
+import { isOneOf } from 'places-shared/utils';
+import { MapMatchCostingModel, RoutingApi, type TraceAttributeFilterOptions } from "@stadiamaps/api";
 import { IPlaceExtensionSettings } from "places-shared/settings";
 import { stadiaConfiguration } from "./StadiaConfiguration";
 import { ISnapService, SnapRequest, SnapResult, describeProviderThrownError, type SnapOptionSupport, mapTravelMode, shouldSendTimestamps } from "places-shared/services";
@@ -27,6 +28,7 @@ export class StadiaSnapService implements ISnapService {
     // The SDK is camelCase over the same Valhalla body; only the key casing
     // differs from the shared builder's values.
     const costing = request.costing ?? mapTravelMode(request.mode, STADIA_COSTINGS);
+    if (!isOneOf(Object.values(MapMatchCostingModel), costing)) throw new Error(`Unsupported Stadia Maps costing model: ${costing}`);
     const sendTimes = shouldSendTimestamps(request);
     let response;
 
@@ -39,7 +41,7 @@ export class StadiaSnapService implements ISnapService {
             ...(request.radiusMeters !== undefined ? { radius: request.radiusMeters } : {}),
             ...(sendTimes && point.time ? { time: Math.round(point.time.getTime() / 1000) } : {}),
           })),
-          costing: costing as MapMatchCostingModel,
+          costing,
           shapeMatch: request.shapeMatch ?? "map_snap",
           ...(request.costingOptions && Object.keys(request.costingOptions).length > 0
             ? { costingOptions: { [costing]: request.costingOptions } }

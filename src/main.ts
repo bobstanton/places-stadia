@@ -13,8 +13,6 @@ import { StadiaSnapService } from "./StadiaSnapService";
 import { StadiaTrackMatchService } from "./StadiaTrackMatchService";
 import { StadiaTerrainDemProvider } from "./StadiaTerrainDemProvider";
 import "maplibre-gl/dist/maplibre-gl.css";
-import "places-shared/error-styles.css";
-import "places-shared/maplibre-styles.css";
 import { STADIA_STYLES, stadiaStyleUrl } from "./StadiaStyles";
 import { createStadiaOverlayPresets } from "places-stadia/core";
 

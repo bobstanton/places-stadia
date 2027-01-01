@@ -2,7 +2,9 @@
 
 Map provider for [Places](https://community.obsidian.md/plugins/places) using [Stadia Maps](https://stadiamaps.com/), with vector maps, POI search, elevation replacement, 3D terrain, directions, isochrones, track snapping, and track matching.
 
-This is not a stand-alone plugin, to use, install along side [Places](https://community.obsidian.md/plugins/places). Refer to the [sandbox](https://sandbox.obsidian.stanton.dev/places/) for examples.
+This is not a stand-alone plugin, to use, install along side [Places](https://community.obsidian.md/plugins/places).
+
+See the [sandbox](https://sandbox.places.md/) for interactive examples, configuration options, and usage details.
 
 ## Network requests
 
@@ -23,10 +25,8 @@ None.
 
 ## Dependencies
 
-| Library                                                                                          | Purpose                                        |
-| ------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| [@stadiamaps/api](https://github.com/stadiamaps/stadiamaps-api-js)                               | Geocoding, routing, isochrones, and snapping   |
-| [@googlemaps/polyline-codec](https://github.com/googlemaps/js-polyline-codec)                    | Encodes and decodes route polylines            |
-| [maplibre-gl](https://github.com/maplibre/maplibre-gl-js)                                        | GL map engine                                  |
-| [places-shared](https://github.com/bobstanton/places-shared)                                     | Shared map, overlay, routing, and utility code |
-| [places-shared/obsidian/maplibre](https://github.com/bobstanton/places-shared/obsidian/maplibre) | Shared GL map implementation                   |
+| Library                                                            | Purpose                                        |
+| ------------------------------------------------------------------ | ---------------------------------------------- |
+| [@stadiamaps/api](https://github.com/stadiamaps/stadiamaps-api-js) | Geocoding, routing, isochrones, and snapping   |
+| [maplibre-gl](https://github.com/maplibre/maplibre-gl-js)          | GL map engine                                  |
+| [places-shared](https://github.com/bobstanton/places-shared)       | Shared map, overlay, routing, and utility code |
